@@ -235,14 +235,11 @@ with st.sidebar:
     st.markdown("---")
     if st.session_state.is_simulation:
         st.warning(
-            "**Mode Dataset Simulasi**
-
-"
+            "**Mode Dataset Simulasi**\n\n"
             "Data saat ini adalah simulasi prototype untuk pengujian alur & aturan, bukan data aktual DelapanMart."
         )
     else:
-        st.success(
-            f"**Dataset Aktif (Unggahan)**
+        st.success(f"**Dataset Aktif (Unggahan)**\n\n{st.session_state.dataset_label}")
 
 {st.session_state.dataset_label}"
         )
