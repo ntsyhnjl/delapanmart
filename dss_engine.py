@@ -153,23 +153,12 @@ def run_dss_analysis(
         df["on_order_quantity"] = 0.0
     df["on_order_quantity"] = df["on_order_quantity"].fillna(0.0)
 
-    # Agregasi Penjualan
+ # Agregasi Penjualan
     has_sales_data = sales_df is not None and not sales_df.empty
     if has_sales_data:
         min_dt = sales_df["sale_date"].min()
         max_dt = sales_df["sale_date"].max()
         period_days = max(int((max_dt - min_dt).days) + 1, 1)
-        sales_agg = (
-            sales_df.groupby("product_id", as_index=False)
-            .agg(total_sold=("quantity", "sum"), tx_days=("sale_date", "nunique"))
-        )
-        df = df.merge(sales_agg, on="product_id", how="left")
-        df["total_sold"] = df["total_sold"].fillna(0.0)
-        df["tx_days"] = df["tx_days"].fillna(0).astype(int)
-    else:
-        period_days = 0
-        df["total_sold"] = 0.0
-        df["tx_days"] = 0
 
     results = []
     for _, row in df.iterrows():
