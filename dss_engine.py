@@ -9,7 +9,6 @@ REQUIRED_ON_ORDER_COLS = ["product_id", "on_order_quantity"]
 
 
 def validate_master_df(df: pd.DataFrame) -> tuple[bool, list[str], list[str], pd.DataFrame]:
-    """Validasi file Master Produk (CSV/XLSX)."""
     errors = []
     warnings = []
     if df is None or df.empty:
@@ -23,19 +22,16 @@ def validate_master_df(df: pd.DataFrame) -> tuple[bool, list[str], list[str], pd
         errors.append(f"Kolom wajib Master Produk tidak ditemukan: {', '.join(missing_cols)}")
         return False, errors, warnings, df
 
-    # Cek nilai kosong pada kolom wajib
     for col in REQUIRED_MASTER_COLS:
         null_rows = df[df[col].isna() | (df[col].astype(str).str.strip() == "")]
         if not null_rows.empty:
             errors.append(f"Kolom '{col}' memiliki {len(null_rows)} baris kosong.")
 
-    # Cek duplikasi product_id
     df["product_id"] = df["product_id"].astype(str).str.strip()
     dup_ids = df[df["product_id"].duplicated()]["product_id"].unique().tolist()
     if dup_ids:
         errors.append(f"Ditemukan duplikasi product_id: {', '.join(dup_ids)}")
 
-    # Validasi numerik wajib
     for num_col in ["current_stock", "price"]:
         converted = pd.to_numeric(df[num_col], errors="coerce")
         if converted.isna().any():
@@ -45,7 +41,6 @@ def validate_master_df(df: pd.DataFrame) -> tuple[bool, list[str], list[str], pd
         else:
             df[num_col] = converted
 
-    # Kolom opsional / parameter pendukung
     optional_defaults = {
         "min_stock": np.nan,
         "lead_time_days": np.nan,
@@ -66,7 +61,6 @@ def validate_master_df(df: pd.DataFrame) -> tuple[bool, list[str], list[str], pd
 
 
 def validate_sales_df(df: pd.DataFrame, valid_product_ids: set[str]) -> tuple[bool, list[str], list[str], pd.DataFrame]:
-    """Validasi file Riwayat Penjualan (CSV/XLSX)."""
     errors = []
     warnings = []
     if df is None or df.empty:
@@ -105,7 +99,6 @@ def validate_sales_df(df: pd.DataFrame, valid_product_ids: set[str]) -> tuple[bo
 
 
 def validate_on_order_df(df: pd.DataFrame, valid_product_ids: set[str]) -> tuple[bool, list[str], list[str], pd.DataFrame]:
-    """Validasi file Pesanan On-Order (opsional)."""
     errors = []
     warnings = []
     if df is None or df.empty:
@@ -139,13 +132,8 @@ def run_dss_analysis(
     overstock_coverage_days: int = 30,
     target_coverage_days: int = 7,
 ) -> tuple[pd.DataFrame, dict]:
-    """
-    Menjalankan logika klasifikasi REORDER, MONITOR, dan HOLD / REDUCE
-    serta menghitung rekomendasi pembelian bila data mencukupi.
-    """
     df = master_df.copy()
 
-    # Agregasi On-Order
     if on_order_df is not None and not on_order_df.empty:
         oo_agg = on_order_df.groupby("product_id", as_index=False)["on_order_quantity"].sum()
         df = df.merge(oo_agg, on="product_id", how="left")
@@ -153,12 +141,29 @@ def run_dss_analysis(
         df["on_order_quantity"] = 0.0
     df["on_order_quantity"] = df["on_order_quantity"].fillna(0.0)
 
- # Agregasi Penjualan
     has_sales_data = sales_df is not None and not sales_df.empty
     if has_sales_data:
-        min_dt = sales_df["sale_date"].min()
-        max_dt = sales_df["sale_date"].max()
-        period_days = max(int((max_dt - min_dt).days) + 1, 1)
+        sales_clean = sales_df.copy()
+        sales_clean["sale_date"] = pd.to_datetime(sales_clean["sale_date"], errors="coerce")
+        valid_dates = sales_clean["sale_date"].dropna()
+        if not valid_dates.empty:
+            min_dt = valid_dates.min()
+            max_dt = valid_dates.max()
+            period_days = max(int((max_dt - min_dt).days) + 1, 1)
+        else:
+            period_days = 1
+
+        sales_agg = (
+            sales_clean.groupby("product_id", as_index=False)
+            .agg(total_sold=("quantity", "sum"), tx_days=("sale_date", "nunique"))
+        )
+        df = df.merge(sales_agg, on="product_id", how="left")
+        df["total_sold"] = df["total_sold"].fillna(0.0)
+        df["tx_days"] = df["tx_days"].fillna(0).astype(int)
+    else:
+        period_days = 0
+        df["total_sold"] = 0.0
+        df["tx_days"] = 0
 
     results = []
     for _, row in df.iterrows():
@@ -175,7 +180,6 @@ def run_dss_analysis(
 
         daily_rate = round(row["total_sold"] / period_days, 2) if (has_sales_data and period_days > 0 and row["total_sold"] > 0) else 0.0
 
-        # Tentukan ROP & Target Stock
         if daily_rate > 0:
             rop = round(daily_rate * (lead_time + safety_stock_days), 1)
             target_stock = (
@@ -186,7 +190,6 @@ def run_dss_analysis(
             coverage_days = round(stock / daily_rate, 1)
             can_calculate_qty = True
         elif pd.notna(min_stock) and min_stock > 0:
-            # Fallback bila riwayat transaksi terhapus/tidak ada, tapi stok minimum tersedia di kasir
             rop = round(min_stock, 1)
             target_stock = int(round(target_stock_file)) if pd.notna(target_stock_file) and target_stock_file > 0 else np.nan
             coverage_days = np.nan
@@ -197,7 +200,6 @@ def run_dss_analysis(
             coverage_days = np.nan
             can_calculate_qty = False
 
-        # Klasifikasi Deterministik
         if pd.isna(rop):
             status = "HOLD / REDUCE"
             reason = (
