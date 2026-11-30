@@ -1,4 +1,3 @@
-import io
 import sqlite3
 from datetime import datetime
 import pandas as pd
@@ -31,7 +30,6 @@ st.set_page_config(
 
 CUSTOM_CSS = """
 <style>
-    /* Latar lembut seperti referensi card-based dashboard */
     .stApp {
         background-color: #F6F7FB;
         color: #1F2430;
@@ -40,7 +38,6 @@ CUSTOM_CSS = """
         background-color: #FFFFFF;
         border-right: 1px solid #ECEEF5;
     }
-    /* Top header banner */
     .topbar-card {
         background: #FFFFFF;
         border: 1px solid #ECEEF5;
@@ -63,7 +60,6 @@ CUSTOM_CSS = """
         color: #697386;
         margin: 2px 0 0 0;
     }
-    /* Kartu KPI */
     .kpi-card {
         background: #FFFFFF;
         border: 1px solid #ECEEF5;
@@ -91,7 +87,6 @@ CUSTOM_CSS = """
         color: #7A869A;
         margin-top: 6px;
     }
-    /* Panel Kartu Konten */
     .section-card {
         background: #FFFFFF;
         border: 1px solid #ECEEF5;
@@ -100,7 +95,6 @@ CUSTOM_CSS = """
         margin-bottom: 16px;
         box-shadow: 0 4px 14px rgba(24, 32, 60, 0.03);
     }
-    /* Badge Status */
     .badge-sim {
         background: #FFF4E5;
         color: #B95000;
@@ -241,9 +235,6 @@ with st.sidebar:
     else:
         st.success(f"**Dataset Aktif (Unggahan)**\n\n{st.session_state.dataset_label}")
 
-{st.session_state.dataset_label}"
-        )
-
     st.caption("DelapanMart DSS v2.4 • Satu Port Terpadu")
 
 
@@ -326,7 +317,6 @@ if page == "📊 Dashboard":
         for w in st.session_state.validation_warnings:
             st.warning(w)
 
-    # 4 Kartu KPI Utama
     k1, k2, k3, k4 = st.columns(4)
     with k1:
         st.markdown(
@@ -367,7 +357,6 @@ if page == "📊 Dashboard":
 
     st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
 
-    # Baris Visualisasi Grafik Tengah (Gaya Modern Card)
     c_chart1, c_chart2 = st.columns([1.35, 1])
     with c_chart1:
         st.markdown("#### Perbandingan Stok Efektif vs Batas ROP (Produk Prioritas)")
@@ -431,7 +420,6 @@ if page == "📊 Dashboard":
         )
         st.plotly_chart(fig_donut, use_container_width=True)
 
-    # Tabel Produk yang Perlu Diperhatikan + Filter Pill
     st.markdown("#### Produk yang Perlu Diperhatikan")
     filter_choice = st.radio(
         "Filter Status:",
@@ -466,7 +454,6 @@ if page == "📊 Dashboard":
         hide_index=True,
     )
 
-    # Rincian Perhitungan Per Produk (Sesuai tombol Detail)
     with st.expander("🔍 Periksa Rincian & Dasar Perhitungan per Produk"):
         if not table_df.empty:
             selected_name = st.selectbox(
@@ -478,7 +465,6 @@ if page == "📊 Dashboard":
             st.info(f"**Status: {item['status']}** — {item['reason']}")
             st.code(item["calc_breakdown"], language="text")
 
-    # Ringkasan Anggaran Pengadaan & Auditabilitas
     b1, b2 = st.columns(2)
     with b1:
         st.markdown(
@@ -521,7 +507,6 @@ elif page == "📥 Import Data":
         unsafe_allow_html=True,
     )
 
-    # Reset ke Dataset Simulasi
     col_sim1, col_sim2 = st.columns([3, 1.2])
     with col_sim1:
         st.markdown("**Dataset Simulasi DelapanMart**")
@@ -539,7 +524,6 @@ elif page == "📥 Import Data":
 
     st.markdown("---")
 
-    # Unduh Template CSV agar pengguna mudah menyiapkan berkas
     st.markdown("##### Unduh Template CSV Contoh")
     t1, t2, t3 = st.columns(3)
     with t1:
@@ -732,155 +716,4 @@ elif page == "🛍️ Rekomendasi Pembelian":
             "Tampilkan Kategori Keputusan:",
             ["Semua Keputusan", "Hanya REORDER (Perlu Dipesan)", "MONITOR", "HOLD / REDUCE"],
         )
-    rec_view = filtered_df.copy()
-    if rec_filter == "Hanya REORDER (Perlu Dipesan)":
-        rec_view = rec_view[rec_view["status"] == "REORDER"]
-    elif rec_filter == "MONITOR":
-        rec_view = rec_view[rec_view["status"] == "MONITOR"]
-    elif rec_filter == "HOLD / REDUCE":
-        rec_view = rec_view[rec_view["status"] == "HOLD / REDUCE"]
-
-    export_df = rec_view[
-        [
-            "product_id",
-            "product_name",
-            "category",
-            "current_stock",
-            "unit",
-            "rop",
-            "status",
-            "rec_qty",
-            "rec_packs",
-            "pack_size",
-            "est_cost",
-            "reason",
-        ]
-    ].copy()
-
-    with c_dl:
-        st.markdown("<div style='height:26px;'></div>", unsafe_allow_html=True)
-        st.download_button(
-            "⬇️ Unduh CSV Rekomendasi",
-            data=export_df.to_csv(index=False).encode("utf-8"),
-            file_name="rekomendasi_pembelian_delapanmart.csv",
-            mime="text/csv",
-            use_container_width=True,
-        )
-
-    display_rec = rec_view[
-        [
-            "product_id",
-            "product_name",
-            "category",
-            "current_stock",
-            "rop",
-            "status",
-            "action_text",
-            "est_cost",
-            "reason",
-        ]
-    ].copy()
-    display_rec["est_cost"] = display_rec["est_cost"].apply(format_rp)
-    display_rec = display_rec.rename(
-        columns={
-            "product_id": "ID",
-            "product_name": "NAMA PRODUK",
-            "category": "KATEGORI",
-            "current_stock": "STOK FISIK",
-            "rop": "BATAS ROP",
-            "status": "STATUS",
-            "action_text": "JUMLAH REKOMENDASI",
-            "est_cost": "EST. BIAYA",
-            "reason": "ALASAN KEPUTUSAN",
-        }
-    )
-
-    st.dataframe(
-        display_rec.style.map(style_status_badge, subset=["STATUS"]),
-        use_container_width=True,
-        hide_index=True,
-    )
-
-
-# =========================================================
-# HALAMAN 5: ADMIN, 6 SKENARIO UJI & UMPAN BALIK PENGGUNA
-# =========================================================
-elif page == "⚙️ Admin & Uji Skenario":
-    st.markdown(
-        """
-        <div class="topbar-card">
-            <div>
-                <p class="topbar-title">Pengaturan Parameter, 6 Skenario Uji & Umpan Balik</p>
-                <p class="topbar-sub">Konfigurasi aturan DSS, muat 6 skenario uji Minggu 11, dan catat evaluasi pengelola/pekerja DelapanMart.</p>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    col_param, col_scen = st.columns(2)
-
-    with col_param:
-        st.markdown("#### 1. Parameter Aturan Perhitungan")
-        ss_days = st.number_input("Safety Stock (Hari)", min_value=0, max_value=14, value=st.session_state.safety_stock_days)
-        lt_days = st.number_input("Default Lead Time Supplier (Hari)", min_value=1, max_value=14, value=st.session_state.default_lead_time)
-        tc_days = st.number_input("Target Cakupan Stok Setelah Reorder (Hari)", min_value=3, max_value=30, value=st.session_state.target_coverage_days)
-        ov_days = st.number_input("Ambang Batas Overstock / HOLD (Hari)", min_value=14, max_value=90, value=st.session_state.overstock_coverage_days)
-
-        if st.button("💾 Simpan Parameter Perhitungan"):
-            st.session_state.safety_stock_days = int(ss_days)
-            st.session_state.default_lead_time = int(lt_days)
-            st.session_state.target_coverage_days = int(tc_days)
-            st.session_state.overstock_coverage_days = int(ov_days)
-            st.success("Parameter berhasil diperbarui!")
-            st.rerun()
-
-    with col_scen:
-        st.markdown("#### 2. Uji 6 Skenario Prototype (Minggu 11)")
-        st.write(
-            "Memuat 6 skenario uji terstruktur: **2 REORDER**, **2 MONITOR**, dan **2 HOLD / REDUCE** "
-            "(termasuk simulasi data penjualan terhapus pada 1 produk)."
-        )
-        if st.button("🧪 Aktifkan 6 Skenario Uji", type="primary"):
-            scen = get_six_test_scenarios()
-            st.session_state.master_df = scen["master"]
-            st.session_state.sales_df = scen["sales"]
-            st.session_state.on_order_df = scen["on_order"]
-            st.session_state.is_simulation = True
-            st.session_state.dataset_label = "6 Skenario Uji Prototype (2 Reorder, 2 Monitor, 2 Hold)"
-            st.session_state.validation_warnings = [
-                "Catatan Pengujian: Produk UJI-H2 sengaja dibuat tanpa data penjualan untuk menguji penanganan data tidak lengkap."
-            ]
-            st.success("6 Skenario Uji aktif! Silakan buka menu Dashboard atau Rekomendasi Pembelian untuk memeriksa hasilnya.")
-            st.rerun()
-
-    st.markdown("---")
-    st.markdown("#### 3. Form Umpan Balik Pengelola / Pekerja DelapanMart")
-    with st.form("feedback_form"):
-        f1, f2 = st.columns(2)
-        with f1:
-            tester_name = st.text_input("Nama Penguji / Pengelola", placeholder="Contoh: Budi (Pengelola DelapanMart)")
-            ease_score = st.slider("Kemudahan Penggunaan Dashboard (1-5)", 1, 5, 5)
-        with f2:
-            role = st.selectbox("Peran", ["Pengelola Toko", "Pekerja / Kasir", "Tim Pengembang / Penguji"])
-            clarity_score = st.slider("Kejelasan Alasan Rekomendasi (1-5)", 1, 5, 5)
-        useful_score = st.slider("Manfaat untuk Keputusan Pembelian (1-5)", 1, 5, 5)
-        notes = st.text_area("Masukan / Perbaikan yang Diperlukan", placeholder="Tuliskan bagian yang sudah membantu atau perlu diperbaiki...")
-        submitted = st.form_submit_button("Kirim Umpan Balik")
-        if submitted:
-            if not tester_name.strip():
-                st.error("Harap isi nama penguji terlebih dahulu.")
-            else:
-                save_feedback(tester_name.strip(), role, ease_score, clarity_score, useful_score, notes.strip())
-                st.success("Terima kasih! Umpan balik berhasil disimpan.")
-
-    fb_df = load_feedback()
-    if not fb_df.empty:
-        st.markdown("##### Riwayat Umpan Balik Tercatat")
-        st.dataframe(fb_df, use_container_width=True, hide_index=True)
-        st.download_button(
-            "⬇️ Unduh Laporan Umpan Balik (CSV)",
-            data=fb_df.to_csv(index=False).encode("utf-8"),
-            file_name="umpan_balik_prototype_delapanmart.csv",
-            mime="text/csv",
-        )
+    rec_view = filtered_
